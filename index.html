@@ -171,10 +171,29 @@ async function deleteAppointment(id) {
 }
 
 async function changeStatus(id, status) {
-  const { error } = await db.from("appointments").update({ status }).eq("id", id);
-  if (error) { alert("Não foi possível atualizar: " + error.message); return; }
-  loadAppointments();
+  if (!id) {
+    alert("Este pedido está sem número de identificação. Não foi possível atualizar.");
+    return;
+  }
+  const { data, error } = await db
+    .from("appointments")
+    .update({ status: status })
+    .eq("id", id)
+    .select("id,status")
+    .maybeSingle();
+
+  if (error) {
+    alert("Erro ao atualizar o status: " + error.message);
+    return;
+  }
+  if (!data) {
+    alert("O Supabase não confirmou a alteração. Confira se você entrou com o e-mail administrativo correto e se o pedido possui ID.");
+    return;
+  }
+  alert("Status atualizado para: " + data.status);
+  await loadAppointments();
 }
+
 async function loadAppointments() {
   const target = document.getElementById("appointments");
   target.textContent = "Carregando pedidos...";
