@@ -157,6 +157,19 @@ function printOrder(item) {
   w.document.close();
 }
 
+
+async function deleteAppointment(id) {
+  const confirmed = confirm("Tem certeza que deseja EXCLUIR definitivamente este pedido? Esta ação não pode ser desfeita.");
+  if (!confirmed) return;
+  const { error } = await db.from("appointments").delete().eq("id", id);
+  if (error) {
+    alert("Não foi possível excluir: " + error.message);
+    return;
+  }
+  alert("Pedido excluído.");
+  loadAppointments();
+}
+
 async function changeStatus(id, status) {
   const { error } = await db.from("appointments").update({ status }).eq("id", id);
   if (error) { alert("Não foi possível atualizar: " + error.message); return; }
@@ -211,6 +224,12 @@ async function loadAppointments() {
       actions.appendChild(button);
     });
     card.appendChild(actions);
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "red";
+    deleteButton.textContent = "Excluir pedido";
+    deleteButton.addEventListener("click", () => deleteAppointment(item.id));
+    card.appendChild(deleteButton);
     target.appendChild(card);
   });
 }
