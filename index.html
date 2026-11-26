@@ -113,6 +113,50 @@ function whatsappLink(phone) {
   if (digits.length === 10 || digits.length === 11) digits = "55" + digits;
   return "https://wa.me/" + digits;
 }
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[ch]));
+}
+function printOrder(item) {
+  const w = window.open("", "_blank");
+  if (!w) {
+    alert("O navegador bloqueou a janela. Permita pop-ups para imprimir a ordem de serviço.");
+    return;
+  }
+  const created = item.created_at ? new Date(item.created_at).toLocaleString("pt-BR") : "Não informado";
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ordem de Serviço - Lebrão Eletro Ar</title>
+  <style>
+  body{font:15px Arial,sans-serif;color:#111;margin:32px}
+  header{text-align:center;border-bottom:3px solid #e2b900;padding-bottom:14px}
+  h1{margin:0;color:#111}header p{margin:6px 0}
+  h2{margin-top:26px;border-bottom:1px solid #bbb;padding-bottom:7px}
+  .line{padding:9px 0;border-bottom:1px solid #ddd}
+  .label{font-weight:bold}.notes{min-height:80px;white-space:pre-wrap}
+  footer{margin-top:55px;text-align:center}
+  .sign{margin:45px auto 0;border-top:1px solid #333;width:70%;padding-top:8px}
+  .print{margin-top:24px;padding:12px 18px;background:#111;color:#fff;border:0;border-radius:6px}
+  @media print{.print{display:none}body{margin:18mm}}
+  </style></head><body>
+  <header><h1>LEBRÃO ELETRO AR</h1><p>Elétrica • Refrigeração • Hidráulica • Manutenções gerais</p>
+  <p>Bonito-MS e região | WhatsApp: (67) 99208-7299</p><p><b>Serviço de qualidade e garantia</b></p></header>
+  <h2>ORDEM DE SERVIÇO</h2>
+  <div class="line"><span class="label">Nº do pedido:</span> ${escapeHtml(item.id)}</div>
+  <div class="line"><span class="label">Data:</span> ${escapeHtml(created)}</div>
+  <div class="line"><span class="label">Cliente:</span> ${escapeHtml(item.customer_name)}</div>
+  <div class="line"><span class="label">Telefone:</span> ${escapeHtml(item.phone)}</div>
+  <div class="line"><span class="label">Endereço:</span> ${escapeHtml(item.address)}</div>
+  <div class="line"><span class="label">Serviço:</span> ${escapeHtml(item.service)}</div>
+  <div class="line"><span class="label">Status:</span> ${escapeHtml(item.status || "Pendente")}</div>
+  <h2>Descrição do serviço</h2><div class="line notes">${escapeHtml(item.notes || "Não informado")}</div>
+  <footer><div class="sign">Assinatura do responsável</div></footer>
+  <button class="print" onclick="window.print()">Imprimir / Salvar em PDF</button>
+  </body></html>`);
+  w.document.close();
+}
+
 async function changeStatus(id, status) {
   const { error } = await db.from("appointments").update({ status }).eq("id", id);
   if (error) { alert("Não foi possível atualizar: " + error.message); return; }
@@ -150,6 +194,12 @@ async function loadAppointments() {
     link.rel = "noopener";
     link.textContent = "Chamar no WhatsApp";
     card.appendChild(link);
+    const printButton = document.createElement("button");
+    printButton.type = "button";
+    printButton.className = "yellow";
+    printButton.textContent = "Imprimir / Salvar PDF";
+    printButton.addEventListener("click", () => printOrder(item));
+    card.appendChild(printButton);
     const actions = document.createElement("div");
     actions.className = "actions";
     [["Pendente","gray"],["Confirmado",""],["Concluído","yellow"],["Cancelado","red"]].forEach(([status, cls]) => {
