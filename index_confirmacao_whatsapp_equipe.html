@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lebrão Eletro Ar</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#080b12;--panel:#111827;--blue:#087cff;--yellow:#ffd21f;--text:#f7f8fa;--muted:#aab4c4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px Arial,sans-serif}
+header{padding:24px 16px;text-align:center;background:#101827;border-bottom:3px solid var(--yellow)}
+h1{margin:0;color:var(--yellow)}header p{margin:8px 0 0;color:var(--muted)}
+main{max-width:760px;margin:24px auto;padding:0 14px}.card{background:var(--panel);padding:20px;border-radius:14px;margin-bottom:18px;border:1px solid #263247}
+h2{margin-top:0;color:var(--yellow)}label{display:block;margin:13px 0 6px;font-weight:bold}
+input,select,textarea{width:100%;padding:13px;border-radius:8px;border:1px solid #39465b;background:#080f1c;color:white;font-size:16px}
+textarea{min-height:90px;resize:vertical}button,.btn{display:inline-block;border:0;border-radius:8px;padding:12px 16px;background:var(--blue);color:white;font-weight:bold;font-size:15px;text-decoration:none;cursor:pointer;margin:8px 5px 0 0}
+button.yellow{background:var(--yellow);color:#111}button.gray{background:#4b5563}button.red{background:#b42318}
+.small{color:var(--muted);font-size:13px}.hidden{display:none}.request{border:1px solid #344256;border-radius:10px;padding:14px;margin:12px 0;background:#0b1220;overflow-wrap:anywhere}
+.status{font-weight:bold;color:var(--yellow)}.actions{display:flex;flex-wrap:wrap;gap:5px}.actions button{font-size:13px;padding:10px}
+#message{margin-top:12px;color:#a7f3d0}
+</style>
+</head>
+<body>
+<header><h1>LEBRÃO ELETRO AR</h1><p>Serviço de qualidade e garantia • Bonito-MS e região</p></header>
+<main>
+<section class="card" id="requestCard">
+<h2>Solicitar atendimento</h2>
+<p class="small">Preencha seus dados. Entraremos em contato para combinar o atendimento.</p>
+<form id="requestForm">
+<label for="customer_name">Nome</label><input id="customer_name" required>
+<label for="phone">Telefone / WhatsApp</label><input id="phone" type="tel" required>
+<label for="service">Serviço</label>
+<select id="service" required>
+<option value="">Selecione</option>
+<option>Elétrica</option><option>Refrigeração / Ar-condicionado</option><option>Hidráulica</option><option>Reformas e construção</option><option>Máquina de lavar / eletrodomésticos</option><option>Manutenção geral</option><option>Outro</option>
+</select>
+<label for="address">Endereço / Bairro</label><input id="address" required>
+<label for="notes">Descreva o serviço</label><textarea id="notes"></textarea>
+<button class="yellow" type="submit">Enviar solicitação</button>
+</form><div id="message" role="status"></div>
+</section>
+
+<section class="card">
+<h2>Área administrativa</h2>
+<div id="loginArea">
+<label for="email">E-mail</label><input id="email" type="email" autocomplete="username">
+<label for="password">Senha</label><input id="password" type="password" autocomplete="current-password">
+<button id="loginButton" type="button">Entrar</button>
+<div id="loginMessage" class="small"></div>
+</div>
+<div id="adminArea" class="hidden">
+<div class="actions"><button id="refreshButton" type="button">Atualizar pedidos</button><button id="logoutButton" class="gray" type="button">Sair</button></div>
+<div id="appointments"></div>
+</div>
+</section>
+</main>
+<script>
+const SUPABASE_URL = "https://ewcrfshppntgecdvxxuo.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_fsbVIZwxqv8yAEDlwlZ0TA_lt10TWGn";
+const ADMIN_EMAIL = "nlucashenrique@gmail.com";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+document.getElementById("requestForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = document.getElementById("message");
+  message.textContent = "Enviando...";
+  const record = {
+    customer_name: document.getElementById("customer_name").value.trim(),
+    phone: document.getElementById("phone").value.trim(),
+    service: document.getElementById("service").value,
+    address: document.getElementById("address").value.trim(),
+    notes: document.getElementById("notes").value.trim(),
+    status: "Pendente"
+  };
+  const { error } = await db.from("appointments").insert(record);
+  if (error) {
+    message.textContent = "Não foi possível enviar: " + error.message;
+    return;
+  }
+  document.getElementById("requestForm").reset();
+  message.textContent = "Solicitação recebida! Vamos entrar em contato para combinar o atendimento.";
+});
+
+document.getElementById("loginButton").addEventListener("click", async () => {
+  const box = document.getElementById("loginMessage");
+  box.textContent = "Entrando...";
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const { data, error } = await db.auth.signInWithPassword({ email, password });
+  if (error) { box.textContent = "Erro ao entrar: " + error.message; return; }
+  if ((data.user?.email || "").toLowerCase() !== ADMIN_EMAIL) {
+    await db.auth.signOut();
+    box.textContent = "Este e-mail não tem permissão administrativa.";
+    return;
+  }
+  box.textContent = "";
+  document.getElementById("loginArea").classList.add("hidden");
+  document.getElementById("adminArea").classList.remove("hidden");
+  loadAppointments();
+});
+
+document.getElementById("logoutButton").addEventListener("click", async () => {
+  await db.auth.signOut();
+  document.getElementById("adminArea").classList.add("hidden");
+  document.getElementById("loginArea").classList.remove("hidden");
+  document.getElementById("loginMessage").textContent = "Você saiu do painel.";
+});
+document.getElementById("refreshButton").addEventListener("click", loadAppointments);
+
+function whatsappLink(phone) {
+  let digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = digits.replace(/^0+/, "");
+  if (digits.length === 10 || digits.length === 11) digits = "55" + digits;
+  return "https://wa.me/" + digits;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[ch]));
+}
+function printOrder(item) {
+  const w = window.open("", "_blank");
+  if (!w) {
+    alert("O navegador bloqueou a janela. Permita pop-ups para imprimir a ordem de serviço.");
+    return;
+  }
+  const created = item.created_at ? new Date(item.created_at).toLocaleString("pt-BR") : "Não informado";
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ordem de Serviço - Lebrão Eletro Ar</title>
+  <style>
+  body{font:15px Arial,sans-serif;color:#111;margin:32px}
+  header{text-align:center;border-bottom:3px solid #e2b900;padding-bottom:14px}
+  h1{margin:0;color:#111}header p{margin:6px 0}
+  h2{margin-top:26px;border-bottom:1px solid #bbb;padding-bottom:7px}
+  .line{padding:9px 0;border-bottom:1px solid #ddd}
+  .label{font-weight:bold}.notes{min-height:80px;white-space:pre-wrap}
+  footer{margin-top:55px;text-align:center}
+  .sign{margin:45px auto 0;border-top:1px solid #333;width:70%;padding-top:8px}
+  .print{margin-top:24px;padding:12px 18px;background:#111;color:#fff;border:0;border-radius:6px}
+  @media print{.print{display:none}body{margin:18mm}}
+  </style></head><body>
+  <header><h1>LEBRÃO ELETRO AR</h1><p>Elétrica • Refrigeração • Hidráulica • Manutenções gerais</p>
+  <p>Bonito-MS e região | WhatsApp: (67) 99208-7299</p><p><b>Serviço de qualidade e garantia</b></p></header>
+  <h2>ORDEM DE SERVIÇO</h2>
+  <div class="line"><span class="label">Nº do pedido:</span> ${escapeHtml(item.id)}</div>
+  <div class="line"><span class="label">Data:</span> ${escapeHtml(created)}</div>
+  <div class="line"><span class="label">Cliente:</span> ${escapeHtml(item.customer_name)}</div>
+  <div class="line"><span class="label">Telefone:</span> ${escapeHtml(item.phone)}</div>
+  <div class="line"><span class="label">Endereço:</span> ${escapeHtml(item.address)}</div>
+  <div class="line"><span class="label">Serviço:</span> ${escapeHtml(item.service)}</div>
+  <div class="line"><span class="label">Status:</span> ${escapeHtml(item.status || "Pendente")}</div>
+  <h2>Descrição do serviço</h2><div class="line notes">${escapeHtml(item.notes || "Não informado")}</div>
+  <footer><div class="sign">Assinatura do responsável</div></footer>
+  <button class="print" onclick="window.print()">Imprimir / Salvar em PDF</button>
+  </body></html>`);
+  w.document.close();
+}
+
+
+async function deleteAppointment(id) {
+  const confirmed = confirm("Tem certeza que deseja EXCLUIR definitivamente este pedido? Esta ação não pode ser desfeita.");
+  if (!confirmed) return;
+  const { error } = await db.from("appointments").delete().eq("id", id);
+  if (error) {
+    alert("Não foi possível excluir: " + error.message);
+    return;
+  }
+  alert("Pedido excluído.");
+  loadAppointments();
+}
+
+const statusElements = new Map();
+
+async function changeStatus(id, status) {
+  // Abre a janela durante o clique do usuário para evitar bloqueio de pop-up.
+  const whatsappWindow = status === "Confirmado" ? window.open("about:blank", "_blank") : null;
+
+  if (!id) {
+    alert("Este pedido está sem identificação. Não foi possível atualizar.");
+    return;
+  }
+
+  const { data, error } = await db
+    .from("appointments")
+    .update({ status: status })
+    .eq("id", id)
+    .select("id,status")
+    .maybeSingle();
+
+  if (error) {
+    alert("Erro ao atualizar o status: " + error.message);
+    return;
+  }
+  if (!data) {
+    alert("O banco não confirmou a alteração. Verifique o acesso administrativo.");
+    return;
+  }
+
+  // Atualiza imediatamente o status que aparece no cartão.
+  const statusElement = statusElements.get(String(id));
+  if (statusElement) {
+    statusElement.textContent = "Status: " + data.status;
+    statusElement.dataset.currentStatus = data.status;
+  }
+
+  // Confere o valor que ficou realmente gravado no banco.
+  const check = await db
+    .from("appointments")
+    .select("status")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (check.error) {
+    alert("O status foi alterado, mas não consegui confirmar a leitura: " + check.error.message);
+    return;
+  }
+  if (check.data && check.data.status !== status) {
+    alert("Atenção: o banco retornou '" + check.data.status + "' em vez de '" + status + "'.");
+    await loadAppointments();
+    return;
+  }
+
+  alert("Status atualizado para: " + status);
+
+  if (status === "Confirmado") {
+    const { data: customer, error: customerError } = await db
+      .from("appointments")
+      .select("customer_name,phone")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!customerError && customer && customer.phone) {
+      const message = `Olá, ${customer.customer_name || "tudo bem"}! Aqui é da equipe Lebrão Eletro Ar. Seu atendimento foi confirmado! Vamos entrar em contato para combinar o melhor horário. Obrigado pela preferência!`;
+      const whatsappUrl = whatsappLink(customer.phone) + "?text=" + encodeURIComponent(message);
+      if (whatsappWindow) {
+        whatsappWindow.location.href = whatsappUrl;
+      } else {
+        alert("O navegador bloqueou a abertura do WhatsApp. Toque em 'Chamar no WhatsApp' para abrir a conversa.");
+      }
+    } else {
+      if (whatsappWindow) whatsappWindow.close();
+      alert("Não consegui localizar o telefone do cliente para preparar a mensagem.");
+    }
+  }
+
+  await loadAppointments();
+}
+
+async function loadAppointments() {
+  const target = document.getElementById("appointments");
+  target.textContent = "Carregando pedidos...";
+  const { data, error } = await db.from("appointments").select("*").order("created_at", { ascending: false });
+  if (error) { target.textContent = "Erro ao carregar pedidos: " + error.message; return; }
+  if (!data || data.length === 0) { target.textContent = "Nenhum pedido recebido ainda."; return; }
+  target.innerHTML = "";
+  data.forEach(item => {
+    const card = document.createElement("article");
+    card.className = "request";
+    const title = document.createElement("h3");
+    title.textContent = item.customer_name || "Cliente";
+    card.appendChild(title);
+    const details = [
+      "Telefone: " + (item.phone || ""),
+      "Serviço: " + (item.service || ""),
+      "Endereço: " + (item.address || ""),
+      "Observações: " + (item.notes || "")
+    ];
+    details.forEach(line => {
+      const p = document.createElement("p");
+      p.textContent = line;
+      card.appendChild(p);
+    });
+    const statusLine = document.createElement("p");
+    statusLine.className = "status";
+    statusLine.textContent = "Status: " + (item.status || "Pendente");
+    statusLine.dataset.currentStatus = item.status || "Pendente";
+    statusElements.set(String(item.id), statusLine);
+    card.appendChild(statusLine);
+    const link = document.createElement("a");
+    link.className = "btn";
+    link.href = whatsappLink(item.phone);
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Chamar no WhatsApp";
+    card.appendChild(link);
+    const printButton = document.createElement("button");
+    printButton.type = "button";
+    printButton.className = "yellow";
+    printButton.textContent = "Imprimir / Salvar PDF";
+    printButton.addEventListener("click", () => printOrder(item));
+    card.appendChild(printButton);
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    [["Pendente","gray"],["Confirmado",""],["Concluído","yellow"],["Cancelado","red"]].forEach(([status, cls]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = cls;
+      button.textContent = status;
+      button.addEventListener("click", () => changeStatus(item.id, status));
+      actions.appendChild(button);
+    });
+    card.appendChild(actions);
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "red";
+    deleteButton.textContent = "Excluir pedido";
+    deleteButton.addEventListener("click", () => deleteAppointment(item.id));
+    card.appendChild(deleteButton);
+    target.appendChild(card);
+  });
+}
+</script>
+</body>
+</html>
