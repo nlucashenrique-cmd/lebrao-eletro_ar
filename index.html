@@ -173,6 +173,9 @@ async function deleteAppointment(id) {
 const statusElements = new Map();
 
 async function changeStatus(id, status) {
+  // Abre a janela durante o clique do usuário para evitar bloqueio de pop-up.
+  const whatsappWindow = status === "Confirmado" ? window.open("about:blank", "_blank") : null;
+
   if (!id) {
     alert("Este pedido está sem identificação. Não foi possível atualizar.");
     return;
@@ -219,6 +222,28 @@ async function changeStatus(id, status) {
   }
 
   alert("Status atualizado para: " + status);
+
+  if (status === "Confirmado") {
+    const { data: customer, error: customerError } = await db
+      .from("appointments")
+      .select("customer_name,phone")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!customerError && customer && customer.phone) {
+      const message = `Olá, ${customer.customer_name || "tudo bem"}! Aqui é da equipe Lebrão Eletro Ar. Seu atendimento foi confirmado! Vamos entrar em contato para combinar o melhor horário. Obrigado pela preferência!`;
+      const whatsappUrl = whatsappLink(customer.phone) + "?text=" + encodeURIComponent(message);
+      if (whatsappWindow) {
+        whatsappWindow.location.href = whatsappUrl;
+      } else {
+        alert("O navegador bloqueou a abertura do WhatsApp. Toque em 'Chamar no WhatsApp' para abrir a conversa.");
+      }
+    } else {
+      if (whatsappWindow) whatsappWindow.close();
+      alert("Não consegui localizar o telefone do cliente para preparar a mensagem.");
+    }
+  }
+
   await loadAppointments();
 }
 
