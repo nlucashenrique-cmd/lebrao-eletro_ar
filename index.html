@@ -170,11 +170,14 @@ async function deleteAppointment(id) {
   loadAppointments();
 }
 
+const statusElements = new Map();
+
 async function changeStatus(id, status) {
   if (!id) {
-    alert("Este pedido está sem número de identificação. Não foi possível atualizar.");
+    alert("Este pedido está sem identificação. Não foi possível atualizar.");
     return;
   }
+
   const { data, error } = await db
     .from("appointments")
     .update({ status: status })
@@ -187,10 +190,35 @@ async function changeStatus(id, status) {
     return;
   }
   if (!data) {
-    alert("O Supabase não confirmou a alteração. Confira se você entrou com o e-mail administrativo correto e se o pedido possui ID.");
+    alert("O banco não confirmou a alteração. Verifique o acesso administrativo.");
     return;
   }
-  alert("Status atualizado para: " + data.status);
+
+  // Atualiza imediatamente o status que aparece no cartão.
+  const statusElement = statusElements.get(String(id));
+  if (statusElement) {
+    statusElement.textContent = "Status: " + data.status;
+    statusElement.dataset.currentStatus = data.status;
+  }
+
+  // Confere o valor que ficou realmente gravado no banco.
+  const check = await db
+    .from("appointments")
+    .select("status")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (check.error) {
+    alert("O status foi alterado, mas não consegui confirmar a leitura: " + check.error.message);
+    return;
+  }
+  if (check.data && check.data.status !== status) {
+    alert("Atenção: o banco retornou '" + check.data.status + "' em vez de '" + status + "'.");
+    await loadAppointments();
+    return;
+  }
+
+  alert("Status atualizado para: " + status);
   await loadAppointments();
 }
 
@@ -211,14 +239,19 @@ async function loadAppointments() {
       "Telefone: " + (item.phone || ""),
       "Serviço: " + (item.service || ""),
       "Endereço: " + (item.address || ""),
-      "Observações: " + (item.notes || ""),
-      "Status: " + (item.status || "Pendente")
+      "Observações: " + (item.notes || "")
     ];
     details.forEach(line => {
       const p = document.createElement("p");
       p.textContent = line;
       card.appendChild(p);
     });
+    const statusLine = document.createElement("p");
+    statusLine.className = "status";
+    statusLine.textContent = "Status: " + (item.status || "Pendente");
+    statusLine.dataset.currentStatus = item.status || "Pendente";
+    statusElements.set(String(item.id), statusLine);
+    card.appendChild(statusLine);
     const link = document.createElement("a");
     link.className = "btn";
     link.href = whatsappLink(item.phone);
