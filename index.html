@@ -19,6 +19,15 @@ button.yellow{background:var(--yellow);color:#111}button.gray{background:#4b5563
 .status{font-weight:bold;color:var(--yellow)}.actions{display:flex;flex-wrap:wrap;gap:5px}.actions button{font-size:13px;padding:10px}
 #message{margin-top:12px;color:#a7f3d0}
 </style>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "42092bb2-f1dd-413f-b135-74727aa51009",
+    });
+  });
+</script>
 </head>
 <body>
 <header><h1>LEBRÃO ELETRO AR</h1><p>Serviço de qualidade e garantia • Bonito-MS e região</p></header>
