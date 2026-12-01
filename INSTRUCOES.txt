@@ -1,0 +1,41 @@
+LEBRÃO ELETRO AR — PACOTE DE PREPARAÇÃO PARA APK
+
+Envie para a raiz do repositório (ao lado de index.html):
+- manifest.webmanifest
+- sw.js
+
+Crie a pasta icons na raiz e envie para ela:
+- icon-192.png
+- icon-512.png
+
+NÃO apague nem substitua OneSignalSDKWorker.js.
+NÃO substitua o index.html inteiro. Preserve o formulário, Supabase, login e painel.
+
+Dentro do <head> do index.html, adicione:
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#080b12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+
+Antes do </body>, adicione:
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(console.error);
+  });
+}
+</script>
+
+Depois de publicar, teste:
+https://lebrao-eletroar.vercel.app/manifest.webmanifest
+https://lebrao-eletroar.vercel.app/icons/icon-192.png
+https://lebrao-eletroar.vercel.app/sw.js
+
+Quando esses endereços abrirem corretamente, use https://www.pwabuilder.com/
+e informe https://lebrao-eletroar.vercel.app/ para gerar o pacote Android.
+Este ZIP ainda NÃO é o APK. O APK será gerado e validado no PWABuilder.
+
+O app continua usando internet e os serviços Supabase/OneSignal.
